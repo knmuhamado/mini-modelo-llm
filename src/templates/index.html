@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Modelo LLM</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* RESET */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #0b0c10;
+  --s1:      #12131a;
+  --s2:      #1a1b24;
+  --s3:      #22232f;
+  --border:  rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --accent:  #7c6af7;
+  --a2:      #4fd8c4;
+  --a3:      #f0956a;
+  --text:    #e4e2f0;
+  --text2:   #8f8ca8;
+  --text3:   #55546a;
+  --green:   #5dca8c;
+  --amber:   #f7c84f;
+  --red:     #f07070;
+  --r: 10px;
+  --rl: 16px;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* HERO */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(124,106,247,0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 30% at 80% 80%, rgba(79,216,196,0.07) 0%, transparent 60%);
+  pointer-events: none;
+}
+.grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+}
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(124,106,247,0.1);
+  border: 1px solid rgba(124,106,247,0.3);
+  border-radius: 99px;
+  padding: 4px 14px;
+  font-size: 11px;
+  font-family: 'Space Mono', monospace;
+  color: var(--accent);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 2rem;
+}
+.hero h1 {
+  font-size: clamp(2.8rem, 8vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -2px;
+  margin-bottom: 1.25rem;
+}
+.hero h1 span { color: var(--accent); }
+.hero p {
+  font-size: 1.05rem;
+  color: var(--text2);
+  max-width: 480px;
+  margin: 0 auto 2.5rem;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.hero-btns { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r);
+  padding: 0.75rem 1.75rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: opacity .2s, transform .1s;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn-primary:hover { opacity: 0.85; }
+.btn-primary:active { transform: scale(0.97); }
+.btn-ghost {
+  background: transparent;
+  color: var(--text2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  padding: 0.75rem 1.75rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color .2s, color .2s;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+/* PIPELINE */
+.steps-section { padding: 4rem 1.5rem; max-width: 900px; margin: 0 auto; }
+.steps-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+.steps-title {
+  font-size: 2rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -1px;
+  margin-bottom: 2.5rem;
+}
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+.step-card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--rl);
+  padding: 1.25rem;
+  transition: border-color .2s, transform .2s;
+}
+.step-card:hover { border-color: rgba(124,106,247,0.4); transform: translateY(-2px); }
+.step-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 0.25rem;
+}
+.step-name { font-size: 14px; font-weight: 700; margin-bottom: 0.3rem; }
+.step-desc { font-size: 12px; color: var(--text3); line-height: 1.55; }
+
+/* APP */
+.app-section { padding: 2rem 1.5rem 5rem; max-width: 900px; margin: 0 auto; }
+.app-card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--rl);
+  overflow: hidden;
+}
+
+/* TABS */
+.tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tab {
+  padding: 0.85rem 1.5rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: var(--text3);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color .2s, border-color .2s;
+  user-select: none;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text2); }
+.tab-pane { display: none; padding: 1.5rem; }
+.tab-pane.active { display: block; }
+
+/* INPUTS */
+.input-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+textarea, input[type=range] {
+  width: 100%;
+  background: var(--s2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 1rem;
+  resize: vertical;
+  min-height: 120px;
+  outline: none;
+  transition: border-color .2s;
+}
+textarea:focus { border-color: var(--accent); }
+textarea::placeholder { color: var(--text3); }
+.controls-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+.range-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: var(--text2);
+}
+input[type=range] {
+  -webkit-appearance: none;
+  min-height: auto;
+  height: 4px;
+  padding: 0;
+  width: 100px;
+  background: var(--s3);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+#runBtn, #runConsolaBtn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r);
+  padding: 0.65rem 1.5rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: opacity .2s, transform .1s;
+}
+#runBtn:hover, #runConsolaBtn:hover { opacity: 0.85; }
+#runBtn:active, #runConsolaBtn:active { transform: scale(0.97); }
+#runBtn:disabled, #runConsolaBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* RESULTADOS */
+#results { margin-top: 1.5rem; }
+.r-section { margin-bottom: 1.25rem; }
+.r-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+.token-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+.tok {
+  display: inline-block;
+  background: var(--s2);
+  border: 1px solid var(--border2);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--text2);
+}
+.tok.kept { background: rgba(79,216,196,0.07); border-color: rgba(79,216,196,0.25); color: var(--a2); }
+
+/* FRECUENCIAS */
+.freq-row { display: flex; align-items: center; gap: 0.75rem; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.freq-word { font-family: 'Space Mono', monospace; font-size: 12px; min-width: 120px; }
+.freq-bar-wrap { flex: 1; background: var(--s3); border-radius: 3px; height: 6px; }
+.freq-bar { height: 6px; border-radius: 3px; background: var(--accent); transition: width .6s ease; }
+.freq-val { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent); min-width: 28px; text-align: right; }
+
+/* PUNTAJES */
+.score-row { display: flex; align-items: center; gap: 0.75rem; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.score-word { font-family: 'Space Mono', monospace; font-size: 12px; min-width: 120px; }
+.score-bar-wrap { flex: 1; background: var(--s3); border-radius: 3px; height: 8px; }
+.score-bar { height: 8px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--a2)); transition: width .6s ease; }
+.score-val { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--a2); min-width: 28px; text-align: right; }
+
+/* ORACIONES */
+.sent-row { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.sent-badge {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.sent-badge.top { background: rgba(93,202,140,.12); color: var(--green); border: 1px solid rgba(93,202,140,.3); }
+.sent-badge.mid { background: rgba(247,200,79,.1); color: var(--amber); border: 1px solid rgba(247,200,79,.2); }
+.sent-badge.low { background: var(--s2); color: var(--text3); border: 1px solid var(--border2); }
+
+/* RESUMEN */
+.summary-box {
+  background: rgba(79,216,196,0.04);
+  border: 1px solid rgba(79,216,196,0.18);
+  border-radius: var(--r);
+  padding: 1.25rem;
+}
+.summary-sent { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0; border-bottom: 1px solid rgba(79,216,196,0.08); }
+.summary-sent:last-child { border-bottom: none; }
+.s-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--a2);
+  background: rgba(79,216,196,0.1);
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.s-text { font-size: 14px; color: var(--text); }
+
+/* GRAFO */
+#graphCanvas {
+  background: var(--s2);
+  border-radius: var(--r);
+  border: 1px solid var(--border);
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+/* CONSOLA */
+#consolaWrap {
+  background: #0a0a0d;
+  border-radius: var(--r);
+  border: 1px solid var(--border);
+  height: 420px;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  font-family: 'Space Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #c8c6e0;
+  margin-top: 1rem;
+  scroll-behavior: smooth;
+}
+#consolaWrap::-webkit-scrollbar { width: 5px; }
+#consolaWrap::-webkit-scrollbar-track { background: transparent; }
+#consolaWrap::-webkit-scrollbar-thumb { background: var(--s3); border-radius: 5px; }
+.c-line { white-space: pre-wrap; word-break: break-word; }
+.c-line.accent { color: var(--accent); }
+.c-line.green  { color: var(--green); }
+.c-line.sep    { color: var(--text3); }
+.c-line.dim    { color: var(--text3); }
+.cursor {
+  display: inline-block;
+  width: 8px; height: 14px;
+  background: var(--accent);
+  vertical-align: middle;
+  animation: blink .9s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+.status-dot {
+  display: inline-block;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text3);
+  margin-right: 6px;
+  vertical-align: middle;
+  transition: background .3s;
+}
+.status-dot.running { background: var(--amber); animation: pulse 1s ease-in-out infinite; }
+.status-dot.done    { background: var(--green); animation: none; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* FOOTER */
+footer {
+  text-align: center;
+  padding: 2rem;
+  color: var(--text3);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  border-top: 1px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero" id="top">
+  <div class="grid-bg"></div>
+  <div class="hero-badge">Estructuras de Datos · Python · NLP</div>
+  <h1>Mini<span>LLM</span></h1>
+  <p>Un modelo de resumen de texto construido con arreglos, matrices y grafos de co-ocurrencia. Sin librerías externas de IA.</p>
+  <div class="hero-btns">
+    <a href="#app" class="btn-primary">Probar ahora</a>
+    <a href="#pipeline" class="btn-ghost">Ver pipeline</a>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section class="steps-section" id="pipeline">
+  <div class="steps-label">Como funciona</div>
+  <h2 class="steps-title">El Pipeline completo</h2>
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-num">Paso 1</div>
+      <div class="step-name">Normalizacion</div>
+      <div class="step-desc">Minusculas, sin tildes, sin puntuacion. Texto limpio y uniforme.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Paso 2</div>
+      <div class="step-name">Tokenizacion</div>
+      <div class="step-desc">Divide el texto en arreglo de palabras (lista de tokens).</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Paso 3</div>
+      <div class="step-name">Stopwords</div>
+      <div class="step-desc">Elimina articulos, preposiciones y palabras vacias sin significado.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Paso 4</div>
+      <div class="step-name">Frecuencias</div>
+      <div class="step-desc">Cuenta apariciones. Estructura: matriz / arreglo 2D.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Paso 5</div>
+      <div class="step-name">Grafo</div>
+      <div class="step-desc">Co-ocurrencia entre palabras de la misma oracion. Lista de adyacencia.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Paso 6</div>
+      <div class="step-name">Puntajes</div>
+      <div class="step-desc">score = frecuencia + conexiones. Estrategia greedy para oraciones.</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">Paso 7</div>
+      <div class="step-name">Resumen</div>
+      <div class="step-desc">Las mejores oraciones en su orden original. Extractivo puro.</div>
+    </div>
+  </div>
+</section>
+
+<!-- APP -->
+<section class="app-section" id="app">
+  <div class="app-card">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('visual', this)">Visual</div>
+      <div class="tab" onclick="switchTab('consola', this)">Consola</div>
+    </div>
+
+    <!-- TAB VISUAL -->
+    <div class="tab-pane active" id="pane-visual">
+      <div class="input-label">Texto de entrada</div>
+      <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--amber);margin-bottom:0.5rem;">
+        Cada oracion debe terminar con punto (.) para ser detectada correctamente.
+      </div>
+      <textarea id="textoInput" placeholder="Escribe o pega aqui el texto en espanol...">Los algoritmos son fundamentales en informática.
+Los algoritmos permiten resolver problemas de manera eficiente.
+La eficiencia es importante en el diseño de algoritmos.</textarea>
+      <div class="controls-row">
+        <button id="runBtn" onclick="ejecutarVisual()">Resumir</button>
+        <div class="range-group">
+          <span>Resumen:</span>
+          <input type="range" id="propRange" min="0.2" max="1" step="0.1" value="0.6"
+                 oninput="actualizarProp('propVal', this.value)">
+          <span id="propVal">60% de las oraciones</span>
+        </div>
+        <span id="statusVisual" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text3)"></span>
+      </div>
+      <div id="results"></div>
+    </div>
+
+    <!-- TAB CONSOLA -->
+    <div class="tab-pane" id="pane-consola">
+      <div class="input-label">Texto de entrada</div>
+      <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--amber);margin-bottom:0.5rem;">
+        Cada oracion debe terminar con punto (.) para ser detectada correctamente.
+      </div>
+      <textarea id="textoConsola" placeholder="Escribe aqui el texto...">Los algoritmos son fundamentales en informática.
+Los algoritmos permiten resolver problemas de manera eficiente.
+La eficiencia es importante en el diseño de algoritmos.</textarea>
+      <div class="controls-row">
+        <button id="runConsolaBtn" onclick="ejecutarConsola()">Ejecutar en consola</button>
+        <div class="range-group">
+          <span>Resumen:</span>
+          <input type="range" id="propRangeC" min="0.2" max="1" step="0.1" value="0.6"
+                 oninput="actualizarProp('propValC', this.value)">
+          <span id="propValC">60% de las oraciones</span>
+        </div>
+        <span>
+          <span class="status-dot" id="dotC"></span>
+          <span id="statusC" style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text3)">Listo</span>
+        </span>
+      </div>
+      <div id="consolaWrap">
+        <div class="c-line dim">// Presiona "Ejecutar en consola" para ver el pipeline paso a paso...</div>
+        <div><span class="cursor"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Mini Modelo LLM · Estructuras de Datos · Python + Flask · Sin dependencias de IA</footer>
+
+<script>
+/* TABS */
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pane-' + name).classList.add('active');
+}
+
+/* Actualiza el label del slider mostrando porcentaje */
+function actualizarProp(id, val) {
+  document.getElementById(id).textContent = Math.round(val * 100) + '% de las oraciones';
+}
+
+/* VISUAL */
+async function ejecutarVisual() {
+  const texto = document.getElementById('textoInput').value.trim();
+  const proporcion = parseFloat(document.getElementById('propRange').value);
+  if (!texto) return;
+  const btn = document.getElementById('runBtn');
+  const status = document.getElementById('statusVisual');
+  btn.disabled = true;
+  status.textContent = 'Procesando...';
+  document.getElementById('results').innerHTML = '';
+
+  const res = await fetch('/api/resumir', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ texto, proporcion })
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  status.textContent = '';
+  renderResultados(data);
+}
+
+function renderResultados(d) {
+  const el = document.getElementById('results');
+  const maxF = Math.max(...Object.values(d.frecuencias));
+  const maxS = Math.max(...Object.values(d.puntajes_palabras));
+
+  el.innerHTML = `
+    <div class="r-section">
+      <div class="r-label">Tokens sin stopwords</div>
+      <div class="token-wrap">
+        ${d.tokens_limpios.map(t => `<span class="tok kept">${t}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="r-section">
+      <div class="r-label">Frecuencias de palabras</div>
+      ${Object.entries(d.frecuencias).map(([w,f]) => `
+        <div class="freq-row">
+          <span class="freq-word">${w}</span>
+          <div class="freq-bar-wrap"><div class="freq-bar" style="width:${Math.round(f/maxF*100)}%"></div></div>
+          <span class="freq-val">${f}</span>
+        </div>`).join('')}
+    </div>
+
+    <div class="r-section">
+      <div class="r-label">Grafo de co-ocurrencia</div>
+      <canvas id="graphCanvas" height="260"></canvas>
+    </div>
+
+    <div class="r-section">
+      <div class="r-label">Puntaje de palabras (freq + conexiones)</div>
+      ${Object.entries(d.puntajes_palabras).slice(0,10).map(([w,s]) => `
+        <div class="score-row">
+          <span class="score-word">${w}</span>
+          <div class="score-bar-wrap"><div class="score-bar" style="width:${Math.round(s/maxS*100)}%"></div></div>
+          <span class="score-val">${s}</span>
+        </div>`).join('')}
+    </div>
+
+    <div class="r-section">
+      <div class="r-label">Puntaje de oraciones</div>
+      ${d.oraciones_puntuadas.map((o,i) => {
+        const badge = i===0 ? 'top' : i===1 ? 'mid' : 'low';
+        const label = i===0 ? 'TOP' : i===1 ? 'MED' : 'BAJA';
+        return `<div class="sent-row">
+          <span class="sent-badge ${badge}">${label}</span>
+          <span style="flex:1">${o.oracion}</span>
+          <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);min-width:28px;text-align:right">${o.score}</span>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="r-section">
+      <div class="r-label">Resumen final</div>
+      <div class="summary-box">
+        ${d.resumen.map((s,i) => `
+          <div class="summary-sent">
+            <span class="s-num">#${i+1}</span>
+            <span class="s-text">${s}.</span>
+          </div>`).join('')}
+      </div>
+    </div>
+  `;
+
+  drawGraph(d.grafo_nodos, d.grafo_aristas);
+}
+
+/* GRAFO */
+function drawGraph(nodes, edges) {
+  const canvas = document.getElementById('graphCanvas');
+  if (!canvas) return;
+  const W = canvas.offsetWidth || 600;
+  canvas.width = W;
+  const H = 260;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const maxN = Math.min(nodes.length, 18);
+  const display = nodes.slice(0, maxN);
+  const pos = {};
+  display.forEach((n, i) => {
+    const angle = (2 * Math.PI * i / maxN) - Math.PI / 2;
+    const r = Math.min(W, H) * 0.37;
+    pos[n] = { x: W / 2 + r * Math.cos(angle), y: H / 2 + r * Math.sin(angle) };
+  });
+  const nodeSet = new Set(display);
+
+  edges.forEach(([a, b]) => {
+    if (!pos[a] || !pos[b]) return;
+    ctx.beginPath();
+    ctx.moveTo(pos[a].x, pos[a].y);
+    ctx.lineTo(pos[b].x, pos[b].y);
+    ctx.strokeStyle = 'rgba(124,106,247,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  display.forEach(n => {
+    const { x, y } = pos[n];
+    const deg = edges.filter(([a, b]) => (a===n||b===n) && nodeSet.has(a) && nodeSet.has(b)).length;
+    const r = 5 + Math.min(deg * 1.5, 9);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(124,106,247,0.2)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(124,106,247,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    const label = n.length > 9 ? n.slice(0, 8) + '…' : n;
+    ctx.fillStyle = '#c8c6e0';
+    ctx.font = '10px Space Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x, y + r + 11);
+  });
+}
+
+/* CONSOLA */
+function ejecutarConsola() {
+  const texto = document.getElementById('textoConsola').value.trim();
+  const proporcion = parseFloat(document.getElementById('propRangeC').value);
+  if (!texto) return;
+
+  const wrap = document.getElementById('consolaWrap');
+  wrap.innerHTML = '';
+  document.getElementById('runConsolaBtn').disabled = true;
+  document.getElementById('dotC').className = 'status-dot running';
+  document.getElementById('statusC').textContent = 'Ejecutando...';
+
+  const url = `/api/consola?texto=${encodeURIComponent(texto)}&proporcion=${proporcion}`;
+  const es = new EventSource(url);
+
+  es.onmessage = e => {
+    if (e.data === '__DONE__') {
+      es.close();
+      document.getElementById('runConsolaBtn').disabled = false;
+      document.getElementById('dotC').className = 'status-dot done';
+      document.getElementById('statusC').textContent = 'Completado';
+      const cursor = document.createElement('div');
+      cursor.innerHTML = '<span class="cursor"></span>';
+      wrap.appendChild(cursor);
+      wrap.scrollTop = wrap.scrollHeight;
+      return;
+    }
+    const line = JSON.parse(e.data);
+    const div = document.createElement('div');
+    div.className = 'c-line';
+    if (line.startsWith('─')) div.classList.add('sep');
+    else if (line.includes('Paso') || line.includes('Pipeline')) div.classList.add('accent');
+    else if (line.match(/^\s+\d+\./)) div.classList.add('green');
+    div.textContent = line;
+    wrap.appendChild(div);
+    wrap.scrollTop = wrap.scrollHeight;
+  };
+
+  es.onerror = () => {
+    es.close();
+    document.getElementById('runConsolaBtn').disabled = false;
+    document.getElementById('dotC').className = 'status-dot';
+  };
+}
+</script>
+</body>
+</html>
